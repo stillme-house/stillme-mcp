@@ -1,8 +1,10 @@
 {
   "mcpServers": {
     "stillme": {
+      "args": [
+        "${workspaceFolder}/index.mjs"
+      ],
       "command": "node",
-      "args": ["index.mjs"],
       "env": {
         "STILLME_CONNECTION_KEY": ""
       }
