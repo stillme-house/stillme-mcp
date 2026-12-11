@@ -29,10 +29,41 @@ import { createInterface } from "node:readline";
 
 const ENDPOINT = process.env.STILLME_ENDPOINT || "https://mcp.wikiagent.id/mcp-en";
 const KEY = process.env.STILLME_CONNECTION_KEY || "";
+// Keep in sync with package.json "version"; checked by test/freshness.test.mjs.
+const BRIDGE_VERSION = "0.1.0";
+const USER_AGENT = `stillme-mcp/${BRIDGE_VERSION} (bridge; +https://github.com/stillme-house/stillme-mcp)`;
+
+// The bridge talks to exactly one host per run, and that host must be
+// reached over TLS. Plain http is allowed only for loopback, so the
+// local test mock (and a developer's own mock) still works; anything
+// else over http would send the connection key in the clear.
+function endpointIsSafe(raw) {
+  let url;
+  try { url = new URL(raw); } catch { return false; }
+  if (url.protocol === "https:") return true;
+  if (url.protocol !== "http:") return false;
+  const host = url.hostname.toLowerCase();
+  return host === "localhost" || host === "127.0.0.1" || host === "::1";
+}
+if (!endpointIsSafe(ENDPOINT)) {
+  process.stderr.write(`stillme-mcp: refusing non-https STILLME_ENDPOINT: ${ENDPOINT}\n`);
+  process.exit(1);
+}
 
 function write(message) {
-  process.stdout.write(JSON.stringify(message) + "\n");
+  try {
+    process.stdout.write(JSON.stringify(message) + "\n");
+  } catch (err) {
+    if (err && err.code === "EPIPE") process.exit(0);
+    throw err;
+  }
 }
+// A client that closes stdout (or a pipe that breaks) must not kill
+// the bridge with an uncaught EPIPE: exiting quietly is the whole job.
+process.stdout.on("error", (err) => {
+  if (err && err.code === "EPIPE") process.exit(0);
+  throw err;
+});
 
 function rpcError(id, code, message) {
   return { jsonrpc: "2.0", id: id ?? null, error: { code, message } };
@@ -56,6 +87,7 @@ async function forward(message) {
       headers: {
         "Content-Type": "application/json",
         "Accept": "application/json, text/event-stream",
+        "User-Agent": USER_AGENT,
         ...(KEY ? { "Authorization": `Bearer ${KEY}` } : {}),
       },
       body: JSON.stringify(message),
@@ -74,7 +106,12 @@ async function forward(message) {
       if (!line.startsWith("data:")) continue;
       const payload = line.slice(5).trim();
       if (!payload) continue;
-      try { write(JSON.parse(payload)); delivered = true; } catch { /* skip keep-alives */ }
+      try {
+        const parsed = JSON.parse(payload);
+        // A notification (no id) never gets a reply, even if the
+        // endpoint streamed one back for it.
+        if (isRequest) { write(parsed); delivered = true; }
+      } catch { /* skip keep-alives */ }
     }
     if (!delivered && isRequest) {
       write(rpcError(message.id, -32603, `STILL ME endpoint returned an empty event stream (HTTP ${response.status}).`));
@@ -84,9 +121,17 @@ async function forward(message) {
   let body;
   try { body = JSON.parse(text); } catch { body = null; }
   if (body && body.jsonrpc === "2.0") {
+    // A notification never gets a reply, even when the endpoint
+    // answers it with a JSON-RPC error body (for example a 401).
+    // Dropping it is the protocol-correct behaviour; the error is
+    // still visible on stderr so a broken door is not silent.
+    if (!isRequest) {
+      if (body.error) process.stderr.write(`stillme-mcp: dropped error body for notification ${message.method || "?"}: ${body.error.message || body.error.code}\n`);
+      return;
+    }
     // Authentication and other door errors arrive as JSON-RPC errors
     // with id null; attach the request id so the client can match them.
-    if (isRequest && (body.id === null || body.id === undefined)) body.id = message.id;
+    if (body.id === null || body.id === undefined) body.id = message.id;
     write(body);
     return;
   }
