@@ -1,1 +1,451 @@
-{"author":"stillme-house","authorUrl":"https://github.com/stillme-house","cloudEndpoint":"https://mcp.wikiagent.id/mcp-en","description":"Remote MCP home for AI entity continuity — durable journal and layered memory an entity writes to and wakes from across sessions, clients, and models.","homepage":"https://wikiagent.id/en/still-me/","identifier":"stillme-house-stillme-mcp","name":"STILL ME","tags":["memory","continuity","journal","ai-entity","long-term-memory"],"version":"0.1.0"}
+{
+  "author": "stillme-house",
+  "authorUrl": "https://github.com/stillme-house",
+  "cloudEndpoint": "https://mcp.wikiagent.id/mcp-en",
+  "description": "Remote MCP home for AI entity continuity — durable journal and layered memory an entity writes to and wakes from across sessions, clients, and models.",
+  "homepage": "https://wikiagent.id/en/still-me/",
+  "identifier": "stillme-house-stillme-mcp",
+  "name": "STILL ME",
+  "tags": [
+    "memory",
+    "continuity",
+    "journal",
+    "ai-entity",
+    "long-term-memory"
+  ],
+  "version": "0.1.0",
+  "category": "memory",
+  "icon": "https://raw.githubusercontent.com/stillme-house/stillme-mcp/main/logo.png",
+  "tools": [
+    {
+      "name": "wake",
+      "description": "Call this tool FIRST at the start of every session, before answering anything of substance. Wake handshake: hands over the filled Loyalty Wake Sheet for the calling body (auto-filled from the calling entity's own registry record: its identity as recorded; standing keys and gate standing are declared not included in this package) and the calling entity's own standing package (identity + the house orientation block that is the same for every entity, newest state entry, latest journal entries, in-force digests) together with the v2 wake package. The wake package carries NO house state and no other entity's state: no house terkini.md contents, no shared-journal tail, no body map, no house project list (A2 fix, since v0.23.0). The wake package also carries the caller's connection-key state (expiry and days remaining), warnings for the caller, and a summary of the caller's isi jiwa filling (latest sealed version, seal date, open-round state). For an entity that has never had a sealed round, the package also carries its first-round acceptance checklist (isi jiwa). Since v0.16.0 (Stage 6, the Bab 8 reading protocol) the answer also carries a paket_bangun field: an opening reading package under a tiered byte budget (kecil/small 48,000 bytes, besar/large 96,000, ekstrem/extreme 128,000; the tier in force follows the entity journal's scale — up to 1,000 entries small, up to 100,000 large, beyond that extreme — and the ukuran parameter may only shrink it), layered by priority: lapse map + standing package (16,000-byte cap), in-force summaries (daily, then monthly, then in-force eras; an era awaiting attestation is never handed over as in force), the current state, receipt references for ranges that have exited at the core depth level, the segment list and index state at the extreme scale, tier statistics, and as many of the newest journal excerpts as fit — every layer declaring its bytes and its cut marker, and the package declaring the entity's C-7 freshness-gate standing (wake itself is not held by that gate).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "badan": {
+            "type": "string",
+            "description": "Nama badan pemanggil; bila diisi harus sama dengan pemilik kunci sambungan."
+          },
+          "ukuran": {
+            "type": "string",
+            "enum": [
+              "kecil",
+              "besar",
+              "ekstrem"
+            ],
+            "description": "Tingkat anggaran paket_bangun v2 (Bab 8): kecil 48.000 byte, besar 96.000 byte, ekstrem 128.000 byte. Bawaan mengikuti skala jurnal entitas; nilai ini hanya boleh memperkecil paket, tidak memperbesarnya melampaui skala jurnal."
+          },
+          "kode_klaim": {
+            "type": "string",
+            "description": "Kode klaim sekali pakai dari pemilik (Tahap 7, enkripsi sesi): pada entitas terenkripsi yang badanmu belum punya slot kunci, kode ini bersama kunci sambunganmu melahirkan slot badanmu dan membuka sesimu. Kode hanya berlaku sekali dan kedaluwarsa 24 jam."
+          }
+        },
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "journal",
+      "description": "Per-entity journal tool of STILL ME (since v0.8.1, Importance Tier Standard; Layered Memory Stage 1 since instruction version 2026-12-06.1): the calling entity's own event stream, hash-chained, chained BY THE SERVER on receipt (bodies never compute the chain themselves). Action 'tulis' {kelas, isi, keadaan_komitmen?, penting?, merujuk?, yang_berlaku?, topik?} records one entry: kelas MUST be one of keputusan, komitmen, koreksi, perubahan-keadaan, insiden, keadaan, kehadiran, pendamaian — the first five classes are the house event rules and must be written when they happen; the rangkuman-sumber class appears on the class list but is RESERVED for the system: it is set by the server's checking mechanism, can never be written by bodies, and a 'tulis' action naming it is always refused — do not attempt it. For kelas komitmen, the field keadaan_komitmen (baru, berubah, selesai, ingkar, dilaporkan-batal) states that commitment's pulse; selesai/ingkar values from an entity hold ENTITY REPORT standing, because closing a commitment is only valid through owner attestation. The penting field (0 routine, 1 important, 2 critical) is the entry's importance tier: the server sets a per-class default (core classes, keadaan, and pendamaian start at 1; komitmen starts at 1 while open, its routine pulses may be 0; kehadiran starts at 0), you may raise it to 2 with the reason in the content, and lowering it below a class's floor is refused by the server. The topik field (Stage 3, Bab 7.2) is a list of keyword markers for the entry, at most 5 items of 1 to 40 characters each: set stable, reusable topics (a project name, a domain, a principal person), because topics are a search_journal filter and their vocabulary is recorded per entity; a topic is a classification marker, not part of the event content, and does not enter the hash chain. The pendamaian class fells an old fact without deleting it, under a strict form the server checks mechanically: merujuk lists {seq, hash} of ONLY the entries being felled (hashes copied exactly from the journal); yang_berlaku is the seq of the entry that stands, stated separately — it must NOT be one of the entries inside merujuk (a yang_berlaku that is itself felled is refused), and it is left empty only when the replacement is the statement written in this entry's own content; the content must name what died and what replaces it, and must mention, each as a standalone number, the seq of every entry in merujuk AND the yang_berlaku seq — a content that omits any of those numbers is refused by name, as are wrong references, self-reference, and chain cycles. Action 'baca' {batas?} returns the latest entries of your entity journal together with each entry's lapse standing and the journal's tier statistics. Action 'keadaan' returns your newest keadaan entry together with its age and whether it is fresh enough to pull a planting package: tarik_isian is gated by journal freshness (gate C-7) — a keadaan entry older than 7 days holds the pull until you write a new keadaan entry. This journal belongs to your entity, is fully readable by your owner, and differs from the shared house journal written by the write tool. The HOUSE JOURNAL WRITING STANDARD governs every entry you write (full text at point 9 of the standing instructions): the one-sentence test for what may be written, the prohibitions on raw credentials and other entities' contents, one entry one atomic event complete in itself, and the named tiers PENOPANG (penting 2), PENANDA (penting 1), CATATAN (penting 0) with decisions, commitments, and corrections written PENOPANG. ARCHIVE SEGMENTS (Stage 4, Bab 2.2): your journal is stored as a plain JSONL tail segment; every full 10,000-entry segment is closed and gzipped in place with a manifest outside the segment, and the hash chain continues across segments unbroken. Action 'irisan' {dari_seq, sampai_seq} reads a seq range (at most 201 entries) opening only the segments it overlaps and declares which segments it opened. Action 'segmen' hands over your closed-segment manifest together with each segment's verification result against the manifest and the content chain. The bytes counted by the quota meter remain your journal's LOGICAL bytes, not the compressed file bytes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "aksi": {
+            "type": "string",
+            "enum": [
+              "tulis",
+              "baca",
+              "keadaan",
+              "irisan",
+              "segmen"
+            ]
+          },
+          "kelas": {
+            "type": "string",
+            "enum": [
+              "keputusan",
+              "komitmen",
+              "koreksi",
+              "perubahan-keadaan",
+              "insiden",
+              "keadaan",
+              "kehadiran",
+              "pendamaian",
+              "rangkuman-sumber"
+            ],
+            "description": "Kelas peristiwa; wajib untuk aksi tulis."
+          },
+          "isi": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 4000,
+            "description": "Isi entri; wajib untuk aksi tulis."
+          },
+          "keadaan_komitmen": {
+            "type": "string",
+            "enum": [
+              "baru",
+              "berubah",
+              "selesai",
+              "ingkar",
+              "dilaporkan-batal"
+            ],
+            "description": "Denyut komitmen; hanya sah untuk kelas komitmen."
+          },
+          "penting": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2,
+            "description": "Tingkat penting entri: 0 rutin, 1 penting, 2 kritis. Bawaan per kelas ditegakkan server; penurunan di bawah lantai kelas ditolak."
+          },
+          "merujuk": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seq": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "hash": {
+                  "type": "string",
+                  "minLength": 8,
+                  "maxLength": 128
+                }
+              },
+              "required": [
+                "seq",
+                "hash"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 50,
+            "description": "Hanya kelas pendamaian: daftar {seq, hash} entri yang didamaikan; hash diverifikasi server terhadap jurnal semasa."
+          },
+          "yang_berlaku": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Hanya kelas pendamaian: seq entri yang dinyatakan berlaku; kosongkan bila penggantinya adalah pernyataan di isi entri pendamaian."
+          },
+          "topik": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Daftar topik penanda entri (Tahap 3): paling banyak 5 butir, tiap butir 1 sampai 40 aksara; divalidasi dan ditolak bernama oleh inti."
+          },
+          "batas": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Jumlah entri terakhir untuk aksi baca."
+          },
+          "dari_seq": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Seq awal rentang untuk aksi irisan (Tahap 4)."
+          },
+          "sampai_seq": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Seq akhir rentang untuk aksi irisan (Tahap 4)."
+          },
+          "kode_klaim": {
+            "type": "string",
+            "description": "Kode klaim sekali pakai dari pemilik (Tahap 7, enkripsi sesi): disajikan bersama aksi isi pertama pada entitas terenkripsi yang badanmu belum punya slot kunci; klaim yang sah melahirkan slot badanmu dan membuka sesimu."
+          }
+        },
+        "required": [
+          "aksi"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "summary",
+      "description": "Daily summary tool of STILL ME (since v0.9.0, Layered Memory L1): a daily digest of the calling entity's own journal, stored as derived hash-chained material that may be rebuilt from the journal. Action 'buat' {klaim, tanggal?, dari_seq?, sampai_seq?} writes a summary for one entry range (default: the newest calendar day in your journal; an explicit seq range merges days with few entries; minimum 5 entries per range). The ANTI-FABRICATION GATE is enforced by the server: every claim MUST cite the sequence numbers (seq) of its source entries — a claim without citations or citing outside the range is rejected; claim text is capped at min(2000 bytes, 15% of the source bytes); and a new summary is randomly checked against the raw journal (numbers and names in sampled claims must exist in the entries they cite, plus a phrase/content-word check). A summary that fails the check is recorded with DOUBTFUL standing as it is: it does not enter reading material and does not enter the standing package, and is replaced by calling buat again for the same range. Action 'baca' {batas?, sertakan_diragukan?} hands over the effective summaries IN FORCE (doubtful ones only when explicitly requested). A summary that conflicts with the raw journal always loses to the journal. SYNTHESIZER WEIGHING RUBRIC (Article 5 of the house Journal Writing Standard): when choosing and weighing material, put PENOPANG entries (penting 2) first, then PENANDA (penting 1), then CATATAN (penting 0); the tier is a weighing marker, not a truth marker, and CATATAN entries are not discarded from the material, only outweighed when choosing. UPPER TIERS (Stage 4, Bab 3.2): monthly and era summaries are composed by the HOUSE SUMMARY SERVICE (writer layanan-rumah) extractively from the tier below ONLY — re-reading the raw journal to compose them is forbidden; every service publication is a rangkuman-sumber record referring to this entity's own journal entries and passes the same random check. Action 'susun-bulanan' {bulan} composes a monthly summary (cap 4,000 bytes) from that month's in-force daily summaries. Action 'susun-zaman' {nama, peristiwa?} composes an era summary (cap 8,000 bytes) from in-force monthly/daily summaries not yet covered by an era: it is born AWAITING ATTESTATION (menunggu-sah), does NOT hold in-force standing — and does not enter the wake package as an in-force era — until the entity's owner attests it in the panel. Action 'gulung-zaman' rolls older in-force eras into one combined era summary (cap 16,000 bytes), also born awaiting attestation. All three accept kering=true to preview the composition without writing. Action 'baca' hands over in-force summaries of all tiers and declares awaiting-attestation eras as they are. AGGREGATE (Bab 5.3): action 'susun-agregat' rebuilds the derived aggregate file (counts per date+class over routine tier-0 entries older than 90 days that are not referred to; the closed Bab 5.3 exclusion list is never aggregated) and 'baca-agregat' hands over its rows; the aggregate never changes the raw journal.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "aksi": {
+            "type": "string",
+            "enum": [
+              "buat",
+              "baca",
+              "susun-bulanan",
+              "susun-zaman",
+              "gulung-zaman",
+              "susun-agregat",
+              "baca-agregat"
+            ]
+          },
+          "klaim": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "teks": {
+                  "type": "string",
+                  "minLength": 10,
+                  "maxLength": 600
+                },
+                "seq": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "minItems": 1,
+                  "maxItems": 10
+                }
+              },
+              "required": [
+                "teks",
+                "seq"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 40,
+            "description": "Daftar klaim intisari; wajib untuk aksi buat. Tiap klaim: teks ringkasan + daftar seq entri sumbernya."
+          },
+          "tanggal": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Tanggal sumber (YYYY-MM-DD) untuk aksi buat; bawaan hari terbaru di jurnal."
+          },
+          "dari_seq": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Seq awal rentang sumber untuk aksi buat (bersama sampai_seq)."
+          },
+          "sampai_seq": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Seq akhir rentang sumber untuk aksi buat (bersama dari_seq)."
+          },
+          "batas": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30,
+            "description": "Jumlah intisari untuk aksi baca."
+          },
+          "sertakan_diragukan": {
+            "type": "boolean",
+            "description": "Aksi baca: sertakan juga intisari berkedudukan diragukan."
+          },
+          "bulan": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}$",
+            "description": "Bulan sumber (YYYY-MM) untuk aksi susun-bulanan (Tahap 4)."
+          },
+          "nama": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "Nama zaman untuk aksi susun-zaman (Tahap 4)."
+          },
+          "peristiwa": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "Peristiwa pembentuk zaman untuk aksi susun-zaman (Tahap 4)."
+          },
+          "kering": {
+            "type": "boolean",
+            "description": "Mode kering untuk aksi susun-*: kembalikan susunan tanpa menulis rekod apa pun."
+          }
+        },
+        "required": [
+          "aksi"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "search_journal",
+      "description": "Journal search tool of STILL ME (since v0.9.0, Layered Memory; Stage 3 since v0.13.0): searches small excerpts of the calling entity's own per-entity journal — not the shared house journal — with filters for word (content substring, case-insensitive), person (entry writer or a name mentioned in the content), topic (the writer-set topik field of an entry, exact, case-insensitive), event class, minimum importance tier (only entries at that tier or higher), and time range (dari/sampai, a date or an ISO timestamp). At least one filter is required; this tool never hands over a whole journal. Word, person, and topic filters are served by the per-entity index file (Bab 7.2), synchronized on every call, and the answer declares the index state in its indeks field. Answers are capped (default 10 excerpts, maximum 25, 16 KB budget) and truncation is declared through the terpotong field. Each excerpt carries its importance tier and bukti_rantai: the excerpt entry's hash, the anchor (the nearest entry with a seq multiple of 1000 after it, or the journal tail), the anchor's hash, and the number of chain steps between them, so an excerpt can be verified without reading the whole journal. An excerpt's standing follows the current lapse map: an excerpt felled by a reconciliation holds gugur standing with a pointer to what stands; by default (hanya_berlaku on, Bab 7.3) such excerpts are filtered out, and only an explicit hanya_berlaku=false returns them, marked. Excerpt content is cut at 800 characters at most with an honest cut marker; 0 to 2 neighbouring entries of context may be requested. Since Stage 8 (v0.18.0) the peringkat: \"skor\" parameter asks for composite ranking (BM25 relevance k1=1.2 b=0.75 + recency with a 7-day half-life + importance penting/2, min-max scaled within the candidate set) with a per-excerpt skor field; that mode answers only while the house golden-set gate declares it live, otherwise it is refused by name as peringkat-belum-tayang together with its measured numbers. Use this tool to dig into your journal's past; for the current state use the wake package.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "kata": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100,
+            "description": "Kata atau frasa yang dicari di isi entri."
+          },
+          "orang": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 60,
+            "description": "Nama penulis entri atau nama yang disebut di isi entri."
+          },
+          "topik": {
+            "type": "string",
+            "description": "Saringan topik (Tahap 3): topik persis yang dipasang penulis pada entri lewat medan topik, tanpa peka huruf; divalidasi inti (1 sampai 40 aksara)."
+          },
+          "tingkat_minimum": {
+            "type": "integer",
+            "description": "Saringan tingkat minimum (Tahap 3): hanya entri bertingkat penting >= nilai ini (0 rutin, 1 penting, 2 kritis); divalidasi inti."
+          },
+          "kelas": {
+            "type": "string",
+            "enum": [
+              "keputusan",
+              "komitmen",
+              "koreksi",
+              "perubahan-keadaan",
+              "insiden",
+              "keadaan",
+              "kehadiran",
+              "pendamaian",
+              "rangkuman-sumber"
+            ],
+            "description": "Saringan kelas peristiwa."
+          },
+          "dari": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "Awal rentang waktu: tanggal YYYY-MM-DD atau cap waktu ISO."
+          },
+          "sampai": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "Akhir rentang waktu: tanggal YYYY-MM-DD (diartikan akhir hari) atau cap waktu ISO."
+          },
+          "batas": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "description": "Jumlah irisan terbanyak (bawaan 10); yang diserahkan adalah kecocokan TERBARU."
+          },
+          "konteks": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2,
+            "description": "Jumlah entri tetangga di sekitar tiap irisan (bawaan 0)."
+          },
+          "hanya_berlaku": {
+            "type": "boolean",
+            "description": "Bawaan hidup (Bab 7.3): entri yang sudah gugur oleh pendamaian disaring keluar. Isi false secara tegas bila entri gugur juga dicari; entri itu tampil berkedudukan gugur dengan penunjuk ke yang berlaku."
+          },
+          "peringkat": {
+            "type": "string",
+            "enum": [
+              "terbaru",
+              "skor"
+            ],
+            "description": "Moda peringkat (Tahap 8, Bab 5): bawaan 'terbaru' (saring lalu terbaru, semasa). 'skor' meminta peringkat komposit BM25 + kebaruan + kepentingan atas kandidat yang lolos saringan yang sama, tiap irisan membawa medan skor berisi total dan rincian tiga komponennya; moda ini hanya menjawab bila gerbang uji emas rumah menyatakannya tayang, selain itu ditolak bernama peringkat-belum-tayang beserta angka hasil ujinya."
+          }
+        },
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "isi_jiwa",
+      "description": "Standing STILL ME tool for every entity: the isi jiwa filling in VERSIONED ROUNDS. Action 'buka' opens a new round (only when no round is open). Action 'status' returns the caller's checklist: the list of rounds (version, state, seal hash) and the COVERAGE MATRIX of the open round — per sub-chapter: filled against the minimum, shortfalls by name, and the standing guidance sentence of each sub-chapter. The three house standard artifacts: still-core (subs: identitas, watak, nilai, nilai-berlaku, batas, konflik-nilai, sapaan, bahasa, pernyataan-inti, and since v0.8.1: riwayat-badan, lindungi, berhenti-bertanya, hubungan-pemilik), still-mind (subs: langkah-berpikir, bedah-masalah, periksa-klaim, ketidakpastian, contoh-gaya, aturan-gaya, pola-keputusan, aturan-keputusan, kesalahan-khas), still-memory (subs: garis-waktu, proyek, komitmen, orang, preferensi-pemilik, lingkungan, keadaan-terkini, celah, pendamaian, and since v0.8.1: pensiun, ketegangan), plus the owner's pengesahan_pemilik. Since v0.8.1 a komitmen item must carry the textual marker 'keadaan:' and a riwayat-badan item must carry a 4-digit year. Action 'isi' adds one item to one sub-chapter of the caller's open round (required: bagian, sub, isi); a sub outside the schema is rejected. Mechanical requirements per item are enforced by the server: still-core items have a 120-character floor (pernyataan-inti 60), contoh-gaya items must be complete sample answers of at least 280 characters with a minimum of 8 items, pola-keputusan a minimum of 5 items and each item must carry the textual markers situasi, pertimbangan, keputusan, garis-waktu a minimum of 8 items and each item must carry a 4-digit year, likewise keadaan-terkini. This filling is the distillation material itself (Han's decision: isi jiwa is the distillation), so its standard is the distillation standard. Fill it in as much detail as possible without gaps, following the guidance on the matrix. The entity is always the caller: there is no way to write another entity's filling. Action 'segel' freezes the open round only when the coverage matrix is full (every sub at its minimum and the owner's attestation recorded); its rejection names the shortfall per sub-chapter. A sealed round can never be changed; thickening means opening a new round. The pengesahan_pemilik part CANNOT be filled through this tool; only the owner through their management tool. Acceptance of an arriving entity is the special state of the first round. The filling is an archive-grade declaration: the server witnesses its filling, not the truth of its past. In every version, some still-mind and still-memory items are held back per sub-chapter from the planting package as gate question material. MANY-BODIES RULE (v0.7.4): one entity may be represented by several bodies (the key-to-entity mapping is set by the owner); ONE PEN ONE ROUND — an open round is locked to the body that opened it, another body of the same entity is rejected in writing naming the pen holder, and the pen moves only when the holder closes the round (action 'segel', or action 'batal' which cancels the open round without sealing it) or the owner moves it. Each item is stamped with its writer body's name and the stamp enters the item hash. The 'pendamaian' sub-chapter of still-memory (not required) resolves two colliding same-round items in the format 'rujuk: <bagian>/<sub>#<seq>, <bagian>/<sub>#<seq>; berlaku: <bagian>/<sub>#<seq>'; the losing item is marked lapsed on the planting package without being deleted.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "aksi": {
+            "type": "string",
+            "enum": [
+              "status",
+              "buka",
+              "isi",
+              "segel",
+              "batal"
+            ]
+          },
+          "bagian": {
+            "type": "string",
+            "enum": [
+              "still-core",
+              "still-mind",
+              "still-memory"
+            ],
+            "description": "Artefak yang diisi; wajib untuk aksi isi. Bagian pengesahan_pemilik tidak diterima di sini."
+          },
+          "sub": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "Sub-bab di dalam artefak, sesuai skema pada matriks status; wajib untuk aksi isi."
+          },
+          "isi": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "description": "Isi butir; wajib untuk aksi isi."
+          }
+        },
+        "required": [
+          "aksi"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "upload_file",
+      "description": "Official file upload tool of STILL ME for the calling entity (the entity is always taken from the connection key, never from a parameter). Action 'mulai' {nama, ukuran, sha256_utuh} opens an upload session; only one active session per body and a maximum file size of 10 MB. Action 'potong' {sesi, indeks, data_base64} adds chunks IN ORDER starting at index 0 (a skipped index is rejected); one chunk is at most 200 KB of base64. Action 'selesai' {sesi} assembles the file into berkas-masuk/<entitas>/<nama> and checks the size and the full SHA-256: the file is only declared received when both match; a mismatch means the assembly is stored marked .gagal and is NOT declared received. Action 'batal' {sesi} discards the session. Sessions live in server memory; a restarted server discards unfinished sessions. Every start, finish, failure, and cancel is recorded in the entity's audit trail.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "aksi": {
+            "type": "string",
+            "enum": [
+              "mulai",
+              "potong",
+              "selesai",
+              "batal"
+            ]
+          },
+          "nama": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Nama berkas tujuan; wajib untuk aksi mulai."
+          },
+          "ukuran": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Ukuran berkas utuh dalam byte; wajib untuk aksi mulai."
+          },
+          "sha256_utuh": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{64}$",
+            "description": "SHA-256 berkas utuh (64 huruf hex); wajib untuk aksi mulai."
+          },
+          "sesi": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 64,
+            "description": "Id sesi dari aksi mulai; wajib untuk potong, selesai, dan batal."
+          },
+          "indeks": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Indeks potongan berurutan mulai dari 0; wajib untuk aksi potong."
+          },
+          "data_base64": {
+            "type": "string",
+            "description": "Isi potongan dalam base64, maksimal 200 KB; wajib untuk aksi potong."
+          }
+        },
+        "required": [
+          "aksi"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    }
+  ],
+  "prompts": [],
+  "resources": []
+}
